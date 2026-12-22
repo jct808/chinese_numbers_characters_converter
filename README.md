@@ -31,7 +31,35 @@ ChineseNumber.convert('0010001')
 # => "壹萬零壹元整"
 ```
 
-`nil` returns `nil`. Non-integer input raises `ArgumentError`.
+Decimals (up to two places) become 角 and 分; full-width digits are accepted:
+
+```ruby
+ChineseNumber.convert('12.34')   # => "壹拾貳元參角肆分"
+ChineseNumber.convert('12.05')   # => "壹拾貳元零伍分"
+ChineseNumber.convert('１２')     # => "壹拾貳元整"
+ChineseNumber.convert(-100)      # => "負壹佰元整"
+```
+
+### Options
+
+```ruby
+ChineseNumber.convert(2_131_231, style: :lowercase)
+# => "二百一十三萬一千二百三十一元整"
+
+ChineseNumber.convert(100, unit: '圓')      # => "壹佰圓整"
+ChineseNumber.convert(100, suffix: false)   # => "壹佰元"
+```
+
+| Option   | Default      | Meaning                                              |
+|----------|--------------|------------------------------------------------------|
+| `style`  | `:financial` | `:financial` (壹貳參…) or `:lowercase` (一二三…)       |
+| `unit`   | `"元"`       | Currency unit, e.g. `"圓"`                           |
+| `suffix` | `true`       | Append `整` when there is no 角/分 part              |
+
+`nil` returns `nil`. Non-numeric input, more than two decimal places, or a
+number larger than 10^20 raises `ArgumentError`. Pass decimals as strings
+(or `BigDecimal#to_s('F')`) to avoid floating-point artifacts such as
+`0.1 + 0.2`.
 
 ## Ruby on Rails
 

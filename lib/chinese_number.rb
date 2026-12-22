@@ -3,62 +3,98 @@
 require "chinese_number/version"
 
 module ChineseNumber
-  def self.convert(input_num)
-    Converter.run(input_num)
+  # Converts a number to Chinese numerals.
+  #
+  # @param input_num [Integer, Float, String, nil] number with at most two
+  #   decimal places; full-width digits are accepted
+  # @param style [Symbol] :financial (壹貳參…) or :lowercase (一二三…)
+  # @param unit [String] currency unit, default "元"
+  # @param suffix [Boolean] append "整" when there is no jiao/fen part
+  # @return [String, nil] nil when input is nil
+  def self.convert(input_num, style: :financial, unit: "元", suffix: true)
+    Converter.run(input_num, style: style, unit: unit, suffix: suffix)
   end
 
   class Converter
-    NUMBERS = %w[零 壹 貳 參 肆 伍 陸 柒 捌 玖].freeze
-    DIGIT_UNITS = ["", "拾", "佰", "仟"].freeze
+    STYLES = {
+      financial: { digits: %w[零 壹 貳 參 肆 伍 陸 柒 捌 玖].freeze, units: ["", "拾", "佰", "仟"].freeze },
+      lowercase: { digits: %w[零 一 二 三 四 五 六 七 八 九].freeze, units: ["", "十", "百", "千"].freeze }
+    }.freeze
     SECTION_UNITS = ["", "萬", "億", "兆", "京"].freeze
-    INTEGER_PATTERN = /\A[+-]?\d+\z/.freeze
+    NUMBER_PATTERN = /\A([+-]?)(\d+)(?:\.(\d+))?\z/.freeze
 
-    def self.run(input_num)
+    def self.run(input_num, style: :financial, unit: "元", suffix: true)
       return unless input_num
 
-      normalized = normalize(input_num)
-      sign = normalized.delete_prefix!("-") ? "負" : ""
-      normalized.delete_prefix!("+")
-      normalized = normalized.sub(/\A0+/, "")
+      table = STYLES.fetch(style) { raise ArgumentError, "unknown style: #{style.inspect}" }
+      sign, integer, fraction = parse(input_num)
 
-      return "#{sign}零元整" if normalized.empty?
+      integer_text = integer_to_chinese(integer, table)
+      jiao_fen = fraction_to_chinese(fraction, table, integer_present: !integer_text.empty?)
 
-      groups = normalized.reverse.scan(/\d{1,4}/).map { |group| group.reverse.to_i }
+      zero = table[:digits][0]
+      body = +""
+      body << integer_text << unit unless integer_text.empty?
+      body << zero << unit if integer_text.empty? && jiao_fen.empty?
+      body << jiao_fen
+      body << "整" if suffix && jiao_fen.empty?
+
+      negative = sign == "-" && !(integer_text.empty? && jiao_fen.empty?)
+      "#{'負' if negative}#{body}"
+    end
+
+    def self.parse(input_num)
+      text = input_num.to_s.unicode_normalize(:nfkc).strip
+      match = NUMBER_PATTERN.match(text)
+      raise ArgumentError, "input must be a number" unless match
+
+      fraction = match[3].to_s.sub(/0+\z/, "")
+      raise ArgumentError, "at most two decimal places are supported" if fraction.length > 2
+
+      [match[1], match[2].sub(/\A0+/, ""), fraction.ljust(2, "0")]
+    end
+    private_class_method :parse
+
+    def self.integer_to_chinese(integer, table)
+      return "" if integer.empty?
+
+      groups = integer.reverse.scan(/\d{1,4}/).map { |group| group.reverse.to_i }
       raise ArgumentError, "number is too large to convert" if groups.length > SECTION_UNITS.length
 
-      converted_groups = groups.each_with_index.map do |group, index|
-        next if group.zero?
-
-        group_to_chinese(group) + SECTION_UNITS[index]
+      converted = groups.each_with_index.map do |group, index|
+        group.zero? ? nil : group_to_chinese(group, table) + SECTION_UNITS[index]
       end
 
       result = []
       pending_zero = false
 
-      converted_groups.reverse.each_with_index do |group, index|
-        original_group = groups.reverse[index]
-
-        if group
-          result << NUMBERS[0] if pending_zero || (index.positive? && original_group < 1000)
-          result << group
+      converted.reverse.each_with_index do |text, index|
+        if text
+          result << table[:digits][0] if pending_zero || (index.positive? && groups.reverse[index] < 1000)
+          result << text
           pending_zero = false
         elsif result.any?
           pending_zero = true
         end
       end
 
-      "#{sign}#{result.join}元整"
+      result.join
     end
+    private_class_method :integer_to_chinese
 
-    def self.normalize(input_num)
-      normalized = input_num.to_s.strip
-      raise ArgumentError, "input must be an integer" unless normalized.match?(INTEGER_PATTERN)
-
-      normalized
+    def self.fraction_to_chinese(fraction, table, integer_present:)
+      jiao, fen = fraction.chars.map(&:to_i)
+      text = +""
+      text << table[:digits][jiao] << "角" if jiao.positive?
+      if fen.positive?
+        text << table[:digits][0] if jiao.zero? && integer_present
+        text << table[:digits][fen] << "分"
+      end
+      text
     end
-    private_class_method :normalize
+    private_class_method :fraction_to_chinese
 
-    def self.group_to_chinese(group)
+    def self.group_to_chinese(group, table)
       result = []
       pending_zero = false
 
@@ -68,8 +104,8 @@ module ChineseNumber
           next
         end
 
-        result << NUMBERS[0] if pending_zero
-        result << NUMBERS[digit] + DIGIT_UNITS[index]
+        result << table[:digits][0] if pending_zero
+        result << table[:digits][digit] + table[:units][index]
         pending_zero = false
       end
 
