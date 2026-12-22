@@ -94,4 +94,77 @@ class ChineseNumberTest < Minitest::Test
     assert_equal '壹佰元', ChineseNumber.convert(100, suffix: false)
     assert_equal '壹佰元伍角', ChineseNumber.convert('100.5', suffix: false)
   end
+
+  def test_zero_variants
+    ['0', '000', '+0', '-0', '0.0', ' 0 '].each do |zero|
+      assert_equal '零元整', ChineseNumber.convert(zero), zero.inspect
+    end
+  end
+
+  def test_leading_zeros_and_surrounding_whitespace
+    assert_equal '肆拾貳元整', ChineseNumber.convert('  0042  ')
+    assert_equal '負肆拾貳元整', ChineseNumber.convert('-0042')
+  end
+
+  def test_zero_handling_inside_a_section
+    assert_equal '壹仟零壹拾元整', ChineseNumber.convert(1010)
+    assert_equal '壹萬零壹佰元整', ChineseNumber.convert(10_100)
+    assert_equal '貳拾萬元整', ChineseNumber.convert(200_000)
+  end
+
+  def test_zero_handling_between_sections
+    assert_equal '壹億元整', ChineseNumber.convert(100_000_000)
+    assert_equal '壹億零壹萬元整', ChineseNumber.convert(100_010_000)
+    assert_equal '壹億零壹仟元整', ChineseNumber.convert(100_001_000)
+    assert_equal '壹億零壹拾萬元整', ChineseNumber.convert(100_100_000)
+    assert_equal '壹仟萬壹仟元整', ChineseNumber.convert(10_001_000)
+    assert_equal '壹兆零壹元整', ChineseNumber.convert(1_000_000_000_001)
+  end
+
+  def test_section_units
+    assert_equal '壹萬元整', ChineseNumber.convert(10**4)
+    assert_equal '壹億元整', ChineseNumber.convert(10**8)
+    assert_equal '壹兆元整', ChineseNumber.convert(10**12)
+    assert_equal '壹京元整', ChineseNumber.convert(10**16)
+  end
+
+  def test_largest_supported_number
+    expected = '玖仟玖佰玖拾玖京玖仟玖佰玖拾玖兆玖仟玖佰玖拾玖億' \
+               '玖仟玖佰玖拾玖萬玖仟玖佰玖拾玖元整'
+    assert_equal expected, ChineseNumber.convert(10**20 - 1)
+  end
+
+  def test_rejects_numbers_beyond_the_supported_range
+    error = assert_raises(ArgumentError) { ChineseNumber.convert(10**20) }
+    assert_match(/too large/, error.message)
+  end
+
+  def test_accepts_floats_with_whole_or_two_place_values
+    assert_equal '參元整', ChineseNumber.convert(3.0)
+    assert_equal '參元伍角', ChineseNumber.convert(3.5)
+  end
+
+  def test_rejects_unsupported_numeric_notation
+    assert_raises(ArgumentError) { ChineseNumber.convert(1e20) }
+    assert_raises(ArgumentError) { ChineseNumber.convert('--1') }
+    assert_raises(ArgumentError) { ChineseNumber.convert('1 2') }
+  end
+
+  def test_lowercase_style_with_sign_and_fraction
+    assert_equal '負一百零五元零三分',
+                 ChineseNumber.convert('-105.03', style: :lowercase)
+    assert_equal '零元整', ChineseNumber.convert(0, style: :lowercase)
+  end
+
+  def test_options_combine
+    assert_equal '壹仟圓', ChineseNumber.convert(1000, unit: '圓', suffix: false)
+    assert_equal '零元', ChineseNumber.convert(0, suffix: false)
+    assert_equal '壹拾', ChineseNumber.convert(10, unit: '', suffix: false)
+  end
+
+  def test_converter_helpers_stay_private
+    refute_respond_to ChineseNumber::Converter, :parse
+    refute_respond_to ChineseNumber::Converter, :group_to_chinese
+  end
 end
+
