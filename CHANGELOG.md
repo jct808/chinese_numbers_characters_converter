@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add `ChineseNumber::Error` (a subclass of `ArgumentError`), with
+  `InvalidInputError` and `OutOfRangeError`, so callers can rescue gem errors
+  specifically. Existing `rescue ArgumentError` code keeps working.
+
 ## 1.4.0
 
 - Support decimals (up to two places) as 角 and 分.

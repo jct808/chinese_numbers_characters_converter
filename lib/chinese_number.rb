@@ -3,6 +3,16 @@
 require "chinese_number/version"
 
 module ChineseNumber
+  # Base class for all errors raised by this gem. It inherits from
+  # ArgumentError so existing `rescue ArgumentError` code keeps working.
+  class Error < ArgumentError; end
+
+  # Raised when the input is not a supported number, or an option is invalid.
+  class InvalidInputError < Error; end
+
+  # Raised when the number is larger than the supported range (below 10^20).
+  class OutOfRangeError < Error; end
+
   # Converts a number to Chinese numerals.
   #
   # @param input_num [Integer, Float, String, nil] number with at most two
@@ -11,6 +21,8 @@ module ChineseNumber
   # @param unit [String] currency unit, default "元"
   # @param suffix [Boolean] append "整" when there is no jiao/fen part
   # @return [String, nil] nil when input is nil
+  # @raise [ChineseNumber::InvalidInputError] malformed input or bad option
+  # @raise [ChineseNumber::OutOfRangeError] number is 10^20 or larger
   def self.convert(input_num, style: :financial, unit: "元", suffix: true)
     Converter.run(input_num, style: style, unit: unit, suffix: suffix)
   end
@@ -26,7 +38,7 @@ module ChineseNumber
     def self.run(input_num, style: :financial, unit: "元", suffix: true)
       return unless input_num
 
-      table = STYLES.fetch(style) { raise ArgumentError, "unknown style: #{style.inspect}" }
+      table = STYLES.fetch(style) { raise InvalidInputError, "unknown style: #{style.inspect}" }
       sign, integer, fraction = parse(input_num)
 
       integer_text = integer_to_chinese(integer, table)
@@ -46,10 +58,10 @@ module ChineseNumber
     def self.parse(input_num)
       text = input_num.to_s.unicode_normalize(:nfkc).strip
       match = NUMBER_PATTERN.match(text)
-      raise ArgumentError, "input must be a number" unless match
+      raise InvalidInputError, "input must be a number" unless match
 
       fraction = match[3].to_s.sub(/0+\z/, "")
-      raise ArgumentError, "at most two decimal places are supported" if fraction.length > 2
+      raise InvalidInputError, "at most two decimal places are supported" if fraction.length > 2
 
       [match[1], match[2].sub(/\A0+/, ""), fraction.ljust(2, "0")]
     end
@@ -59,7 +71,7 @@ module ChineseNumber
       return "" if integer.empty?
 
       groups = integer.reverse.scan(/\d{1,4}/).map { |group| group.reverse.to_i }
-      raise ArgumentError, "number is too large to convert" if groups.length > SECTION_UNITS.length
+      raise OutOfRangeError, "number is too large to convert" if groups.length > SECTION_UNITS.length
 
       converted = groups.each_with_index.map do |group, index|
         group.zero? ? nil : group_to_chinese(group, table) + SECTION_UNITS[index]

@@ -166,5 +166,21 @@ class ChineseNumberTest < Minitest::Test
     refute_respond_to ChineseNumber::Converter, :parse
     refute_respond_to ChineseNumber::Converter, :group_to_chinese
   end
-end
 
+  def test_error_hierarchy_stays_compatible_with_argument_error
+    assert_operator ChineseNumber::Error, :<, ArgumentError
+    assert_operator ChineseNumber::InvalidInputError, :<, ChineseNumber::Error
+    assert_operator ChineseNumber::OutOfRangeError, :<, ChineseNumber::Error
+  end
+
+  def test_invalid_input_raises_invalid_input_error
+    ['abc', '1.005', ''].each do |bad|
+      assert_raises(ChineseNumber::InvalidInputError, bad.inspect) { ChineseNumber.convert(bad) }
+    end
+    assert_raises(ChineseNumber::InvalidInputError) { ChineseNumber.convert(1, style: :nope) }
+  end
+
+  def test_too_large_raises_out_of_range_error
+    assert_raises(ChineseNumber::OutOfRangeError) { ChineseNumber.convert(10**20) }
+  end
+end

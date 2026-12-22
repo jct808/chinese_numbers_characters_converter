@@ -56,8 +56,10 @@ ChineseNumber.convert(100, suffix: false)   # => "壹佰元"
 | `unit`   | `"元"`       | Currency unit, e.g. `"圓"`                           |
 | `suffix` | `true`       | Append `整` when there is no 角/分 part              |
 
-`nil` returns `nil`. Non-numeric input, more than two decimal places, or a
-number larger than 10^20 raises `ArgumentError`. Pass decimals as strings
+`nil` returns `nil`. Non-numeric input or more than two decimal places raises
+`ChineseNumber::InvalidInputError`; a number of 10^20 or more raises
+`ChineseNumber::OutOfRangeError`. Both inherit from `ChineseNumber::Error`,
+which is an `ArgumentError`. Pass decimals as strings
 (or `BigDecimal#to_s('F')`) to avoid floating-point artifacts such as
 `0.1 + 0.2`.
 
