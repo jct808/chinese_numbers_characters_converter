@@ -114,7 +114,8 @@ pushes the commits and tag, and pushes the `.gem` file to
 Bug reports and pull requests are welcome on
 [GitHub](https://github.com/jct808/chinese_numbers_characters_converter).
 Contributors are expected to follow the
-[Contributor Covenant](https://www.contributor-covenant.org/) code of conduct.
+[Code of Conduct](CODE_OF_CONDUCT.md), based on the
+[Contributor Covenant](https://www.contributor-covenant.org/).
 
 ## License
 
