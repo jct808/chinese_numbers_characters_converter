@@ -8,7 +8,7 @@ uppercase characters commonly used on Taiwan banking and accounting documents.
 Add this line to your application's Gemfile:
 
 ```ruby
-gem 'chinese_number'
+gem 'chinese_numbers_characters_converter'
 ```
 
 And then execute:
@@ -17,12 +17,12 @@ And then execute:
 
 Or install it yourself as:
 
-    $ gem install chinese_number
+    $ gem install chinese_numbers_characters_converter
 
 ## Usage
 
 ```ruby
-require 'chinese_number'
+require 'chinese_number' # or require 'chinese_numbers_characters_converter'
 
 ChineseNumber.convert(2_131_231)
 # => "貳佰壹拾參萬壹仟貳佰參拾壹元整"
@@ -38,7 +38,7 @@ ChineseNumber.convert('0010001')
 Add the gem to your Rails application's `Gemfile`:
 
 ```ruby
-gem 'chinese_number'
+gem 'chinese_numbers_characters_converter'
 ```
 
 Then install it:
@@ -80,7 +80,7 @@ To install this gem onto your local machine, run `bundle exec rake install`. To 
 
 ## Contributing
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/jct808/chinese_number. This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [Contributor Covenant](https://www.contributor-covenant.org/) code of conduct.
+Bug reports and pull requests are welcome on GitHub at https://github.com/jct808/chinese_numbers_characters_converter. This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [Contributor Covenant](https://www.contributor-covenant.org/) code of conduct.
 
 
 ## License
