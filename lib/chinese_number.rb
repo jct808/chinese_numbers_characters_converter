@@ -43,18 +43,13 @@ module ChineseNumber
 
       integer_text = integer_to_chinese(integer, table)
       jiao_fen = fraction_to_chinese(fraction, table, integer_present: !integer_text.empty?)
-
-      zero = table[:digits][0]
-      body = +""
-      body << integer_text << unit unless integer_text.empty?
-      body << zero << unit if integer_text.empty? && jiao_fen.empty?
-      body << jiao_fen
-      body << "整" if suffix && jiao_fen.empty?
+      body = assemble(integer_text, jiao_fen, table[:digits][0], unit, suffix)
 
       negative = sign == "-" && !(integer_text.empty? && jiao_fen.empty?)
-      "#{'負' if negative}#{body}"
+      negative ? "負#{body}" : body
     end
 
+    # Splits the input into [sign, integer digits, two fraction digits].
     def self.parse(input_num)
       text = input_num.to_s.unicode_normalize(:nfkc).strip
       match = NUMBER_PATTERN.match(text)
@@ -67,23 +62,50 @@ module ChineseNumber
     end
     private_class_method :parse
 
+    # Joins the integer part, unit and jiao/fen part into the final amount.
+    def self.assemble(integer_text, jiao_fen, zero, unit, suffix)
+      body = +""
+      if integer_text.empty?
+        body << zero << unit if jiao_fen.empty?
+      else
+        body << integer_text << unit
+      end
+      body << jiao_fen
+      body << "整" if suffix && jiao_fen.empty?
+      body
+    end
+    private_class_method :assemble
+
     def self.integer_to_chinese(integer, table)
       return "" if integer.empty?
 
-      groups = integer.reverse.scan(/\d{1,4}/).map { |group| group.reverse.to_i }
-      raise OutOfRangeError, "number is too large to convert" if groups.length > SECTION_UNITS.length
+      sections = split_sections(integer)
+      join_sections(sections.map { |value| value.zero? ? nil : group_to_chinese(value, table) },
+                    sections, table[:digits][0])
+    end
+    private_class_method :integer_to_chinese
 
-      converted = groups.each_with_index.map do |group, index|
-        group.zero? ? nil : group_to_chinese(group, table) + SECTION_UNITS[index]
-      end
+    # Splits digits into 4-digit values, most significant first. A section
+    # is the value of one group (e.g. 1234 萬).
+    def self.split_sections(integer)
+      sections = integer.reverse.scan(/\d{1,4}/).map { |group| group.reverse.to_i }
+      raise OutOfRangeError, "number is too large to convert" if sections.length > SECTION_UNITS.length
 
+      sections.reverse
+    end
+    private_class_method :split_sections
+
+    # Appends the section unit to each non-empty section and inserts 零
+    # where a section is skipped or has fewer than four digits.
+    def self.join_sections(texts, sections, zero)
       result = []
       pending_zero = false
+      last = sections.length - 1
 
-      converted.reverse.each_with_index do |text, index|
+      texts.each_with_index do |text, index|
         if text
-          result << table[:digits][0] if pending_zero || (index.positive? && groups.reverse[index] < 1000)
-          result << text
+          result << zero if pending_zero || (index.positive? && sections[index] < 1000)
+          result << text + SECTION_UNITS[last - index]
           pending_zero = false
         else
           pending_zero = true
@@ -92,7 +114,7 @@ module ChineseNumber
 
       result.join
     end
-    private_class_method :integer_to_chinese
+    private_class_method :join_sections
 
     def self.fraction_to_chinese(fraction, table, integer_present:)
       jiao, fen = fraction.chars.map(&:to_i)
