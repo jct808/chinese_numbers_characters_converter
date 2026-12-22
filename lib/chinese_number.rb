@@ -85,7 +85,7 @@ module ChineseNumber
           result << table[:digits][0] if pending_zero || (index.positive? && groups.reverse[index] < 1000)
           result << text
           pending_zero = false
-        elsif result.any?
+        else
           pending_zero = true
         end
       end
@@ -112,7 +112,7 @@ module ChineseNumber
 
       group.digits.each_with_index.reverse_each do |digit, index|
         if digit.zero?
-          pending_zero = true if result.any?
+          pending_zero = true
           next
         end
 
